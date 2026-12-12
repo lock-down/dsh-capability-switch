@@ -24,7 +24,7 @@ DSH のサイドバーからローカル Skills と MCP サーバーを管理す
 dsh plugin --profile desktop add dsh-capability-switch
 ```
 
-ソースからインストールする場合は、リポジトリを取得して `npm install --ignore-scripts` を実行し、DSH の「プラグイン」→「プラグインを追加」でディレクトリを選択します。現在のバージョンは DSH `0.2.3-alpha.2` を対象に検証しています。
+ソースからインストールする場合は、リポジトリを取得して `npm install --ignore-scripts` を実行し、DSH の「プラグイン」→「プラグインを追加」でディレクトリを選択します。現在のバージョンは DSH `0.3.0-alpha.1` で検証済みで、`0.2.3-alpha.2` 系とも互換性があります。
 
 ## 言語
 

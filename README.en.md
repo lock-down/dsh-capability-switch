@@ -139,7 +139,7 @@ Plugin metadata is localized for all eight languages. READMEs are available in a
 
 ## Installation
 
-The current version targets and is verified on DSH `0.2.3-alpha.2`. Other DSH versions may change service interfaces.
+The current version is verified on DSH `0.3.0-alpha.1` and remains compatible with `0.2.3-alpha.2`. Other DSH versions may change service interfaces.
 
 Install from npm with automatic updates:
 
@@ -157,12 +157,12 @@ npm install --ignore-scripts
 
 In DSH, open **Plugins**, choose **Add plugin**, and select this directory. After installation, `Skills & MCP` appears in the left sidebar.
 
-You can also download `dsh-capability-switch-1.6.3.tgz` from a GitHub Release and install it as a directory.
+You can also download `dsh-capability-switch-1.6.4.tgz` from a GitHub Release and install it as a directory.
 
 Install a pinned GitHub version (Git installs do not auto-update):
 
 ```bash
-dsh plugin --profile desktop add "git+https://github.com/lock-down/dsh-capability-switch.git#v1.6.3"
+dsh plugin --profile desktop add "git+https://github.com/lock-down/dsh-capability-switch.git#v1.6.4"
 ```
 
 ## Auto update

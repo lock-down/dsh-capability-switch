@@ -24,7 +24,7 @@ Le répertoire global `~/.agents/skills` n'entre pas dans le catalogue de Skills
 dsh plugin --profile desktop add dsh-capability-switch
 ```
 
-Pour une installation depuis les sources, clonez le dépôt, exécutez `npm install --ignore-scripts`, puis sélectionnez le dossier dans DSH via **Plugins → Ajouter un plugin**. La version actuelle est vérifiée pour DSH `0.2.3-alpha.2`.
+Pour une installation depuis les sources, clonez le dépôt, exécutez `npm install --ignore-scripts`, puis sélectionnez le dossier dans DSH via **Plugins → Ajouter un plugin**. La version actuelle est vérifiée sur DSH `0.3.0-alpha.1` et reste compatible avec la série `0.2.3-alpha.2`.
 
 ## Langues
 

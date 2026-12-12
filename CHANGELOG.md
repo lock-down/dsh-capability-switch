@@ -1,5 +1,14 @@
 # 更新记录
 
+## 1.6.4
+
+兼容 DSH 0.3.0-alpha.1。
+
+- `engines.dsh` 扩展为 `^0.2.3-alpha.2 || ^0.3.0-alpha.1`，DSH 0.3.0-alpha.1 不再把插件判定为不兼容。
+- 对照 DSH 0.3.0-alpha.1 的升级指南和运行中源码核对了面板使用的服务与客户端接口：`webServer` 路由鉴权、`skills`、`mcpManager`、`configEditor`、`pluginManager`、`workspaceRegistry`、`locale` 和 `slots` 未发生破坏性变化，无需改动运行代码。
+- 回归测试校验 `engines.dsh` 同时接受 DSH 0.2.3-alpha.2 和 0.3.0-alpha.1。
+- README 与中英文 Release Note 同步兼容版本。
+
 ## 1.6.3
 
 MCP 支持批量选择与删除。

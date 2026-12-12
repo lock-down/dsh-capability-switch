@@ -16,6 +16,9 @@ function isLosslessJson(value) {
 }
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)))
+const manifest = JSON.parse(await fs.readFile(join(root, 'package.json'), 'utf8'))
+assert.match(manifest.engines.dsh, /\^0\.2\.3-alpha\.2/)
+assert.match(manifest.engines.dsh, /\^0\.3\.0-alpha\.1/)
 for (const file of ['lib/client.js', 'lib/index.js', 'lib/mcp.js', 'lib/skills.js', 'lib/update.js']) {
   const checked = spawnSync(process.execPath, ['--check', join(root, file)], { encoding: 'utf8' })
   assert.equal(checked.status, 0, file + ' syntax error: ' + checked.stderr)
@@ -249,6 +252,7 @@ try {
   }
   for (const lang of ['zh', 'en']) {
     assert.ok((await fs.readFile(join(root, 'docs', 'releases', '1.6.3.' + lang + '.md'), 'utf8')).length > 100, lang + ' release note')
+    assert.ok((await fs.readFile(join(root, 'docs', 'releases', '1.6.4.' + lang + '.md'), 'utf8')).length > 100, lang + ' 1.6.4 release note')
   }
 
   const deleteSource = join(temp, 'agents', 'skills', 'link-delete')

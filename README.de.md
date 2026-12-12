@@ -24,7 +24,7 @@ Das globale `~/.agents/skills`-Verzeichnis gelangt nicht in den Modellkatalog. N
 dsh plugin --profile desktop add dsh-capability-switch
 ```
 
-Für eine Quellinstallation das Repository klonen, `npm install --ignore-scripts` ausführen und das Verzeichnis in DSH unter **Plugins → Plugin hinzufügen** auswählen. Die aktuelle Version ist für DSH `0.2.3-alpha.2` verifiziert.
+Für eine Quellinstallation das Repository klonen, `npm install --ignore-scripts` ausführen und das Verzeichnis in DSH unter **Plugins → Plugin hinzufügen** auswählen. Die aktuelle Version ist unter DSH `0.3.0-alpha.1` verifiziert und bleibt mit der `0.2.3-alpha.2`-Reihe kompatibel.
 
 ## Sprachen
 

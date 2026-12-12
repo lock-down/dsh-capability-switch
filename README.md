@@ -131,7 +131,7 @@ DSH 默认的 `danger-full-access` 权限预设会把审批策略设为 `never`�
 
 ## 安装
 
-当前版本针对 DSH `0.2.3-alpha.2` 开发和验证。DSH 的其他版本可能调整服务接口。
+当前版本已验证 DSH `0.3.0-alpha.1`，同时保留对 `0.2.3-alpha.2` 的兼容。DSH 的其他版本可能调整服务接口。
 
 从 npm 安装，支持自动更新：
 
@@ -149,12 +149,12 @@ npm install --ignore-scripts
 
 在 DSH 中打开“插件”，选择“添加插件”，然后选择这个目录。安装完成后，左侧边栏会出现 `技能与MCP`。
 
-也可以下载 GitHub Release 中的 `dsh-capability-switch-1.6.3.tgz`，解压后按上面的目录方式安装。
+也可以下载 GitHub Release 中的 `dsh-capability-switch-1.6.4.tgz`，解压后按上面的目录方式安装。
 
 从 GitHub 固定版本安装（Git 安装不会自动更新）：
 
 ```bash
-dsh plugin --profile desktop add "git+https://github.com/lock-down/dsh-capability-switch.git#v1.6.3"
+dsh plugin --profile desktop add "git+https://github.com/lock-down/dsh-capability-switch.git#v1.6.4"
 ```
 
 ## 自动更新

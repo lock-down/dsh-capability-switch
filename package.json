@@ -1,6 +1,6 @@
 {
   "name": "dsh-capability-switch",
-  "version": "1.6.3",
+  "version": "1.6.4",
   "description": "A DSH sidebar plugin for skill-loading takeover, Skill synchronization, and MCP management.",
   "license": "MIT",
   "author": "lock-down",
@@ -46,7 +46,7 @@
     "yaml": "^2.9.1"
   },
   "engines": {
-    "dsh": "^0.2.3-alpha.2"
+    "dsh": "^0.2.3-alpha.2 || ^0.3.0-alpha.1"
   },
   "dsh": {
     "bundle": {
