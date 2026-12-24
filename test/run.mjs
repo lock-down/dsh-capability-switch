@@ -17,14 +17,15 @@ function isLosslessJson(value) {
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)))
 const manifest = JSON.parse(await fs.readFile(join(root, 'package.json'), 'utf8'))
-assert.match(manifest.engines.dsh, /\^0\.2\.3-alpha\.2/)
-assert.match(manifest.engines.dsh, /\^0\.3\.0-alpha\.1/)
-for (const file of ['lib/client.js', 'lib/index.js', 'lib/mcp.js', 'lib/skills.js', 'lib/update.js']) {
+assert.match(manifest.engines.dsh, /\^0\.4\.0-alpha\.1/)
+for (const file of ['lib/client.js', 'lib/index.js', 'lib/skills.js', 'lib/update.js']) {
   const checked = spawnSync(process.execPath, ['--check', join(root, file)], { encoding: 'utf8' })
   assert.equal(checked.status, 0, file + ' syntax error: ' + checked.stderr)
 }
 const clientSource = await fs.readFile(join(root, 'lib/client.js'), 'utf8')
 const hostSource = await fs.readFile(join(root, 'lib/index.js'), 'utf8')
+assert.doesNotMatch(hostSource, /mcp/i)
+assert.doesNotMatch(clientSource, /mcp/i)
 assert.doesNotMatch(hostSource, /requestRejection/)
 assert.match(hostSource, /auth: 'required'/)
 assert.doesNotMatch(clientSource, /perform\('update-/)
@@ -32,8 +33,6 @@ assert.match(clientSource, /setData\(current => \(\{ \.\.\.current, update: resu
 assert.match(clientSource, /const \[updateBusy, setUpdateBusy\] = useState\(''\)/)
 assert.match(clientSource, /\.dsh-caps-primary\{background:var\(--dsw-alias-button-primary-fill\);color:var\(--dsw-alias-label-primary-foreground\);/)
 assert.doesNotMatch(clientSource, /\.dsh-caps-primary[^{]*\{[^}]*--dsw-alias-label-on-color/)
-assert.match(clientSource, /result\.error \|\| result\.message/)
-assert.match(clientSource, /\/mcp\/save-batch/)
 assert.doesNotMatch(clientSource, /preferenceStore|function Preferences/)
 assert.match(clientSource, /\/skill\/parse-zip/)
 assert.match(clientSource, /\/skill\/import-zip/)
@@ -47,9 +46,6 @@ assert.match(clientSource, /params\.set\('workspaces', '1'\)/)
 assert.doesNotMatch(clientSource, /tab === 'skills' \? '1' : '0'/)
 assert.match(clientSource, /const localeRevision = useLocaleRevision\(\)/)
 assert.match(clientSource, /setNotice\(''\)/)
-assert.match(clientSource, /const \[selectedMcps, setSelectedMcps\]/)
-assert.match(clientSource, /\/mcp\/delete-batch/)
-assert.match(clientSource, /mcpBatchDeleteText/)
 const messagesStart = clientSource.indexOf('const MESSAGES = ')
 const messagesEnd = clientSource.indexOf('\n\n    function t', messagesStart)
 assert.ok(messagesStart >= 0 && messagesEnd > messagesStart)
@@ -253,6 +249,7 @@ try {
   for (const lang of ['zh', 'en']) {
     assert.ok((await fs.readFile(join(root, 'docs', 'releases', '1.6.3.' + lang + '.md'), 'utf8')).length > 100, lang + ' release note')
     assert.ok((await fs.readFile(join(root, 'docs', 'releases', '1.6.4.' + lang + '.md'), 'utf8')).length > 100, lang + ' 1.6.4 release note')
+    assert.ok((await fs.readFile(join(root, 'docs', 'releases', '1.7.0.' + lang + '.md'), 'utf8')).length > 100, lang + ' 1.7.0 release note')
   }
 
   const deleteSource = join(temp, 'agents', 'skills', 'link-delete')
@@ -391,284 +388,6 @@ try {
   assert.deepEqual(refreshEvent, { name: 'plugin-manager/changed', payload: { reason: 'plugin' } })
   assert.equal(skills.invalidateSkillCatalog({ get: () => undefined, emit() {} }), false)
 
-  const mcp = await import(pathToFileURL(join(root, 'lib/mcp.js')))
-  let config = { servers: {} }
-  let probeCalls = 0
-  let restartCalls = 0
-  const manager = {
-    config: { servers: { get: () => config.servers } },
-    ctx: { fiber: { entry: { id: 'mcp' } } },
-    list: () => [
-      ...Object.entries(config.servers).map(([name, entry]) => ({ name, configured: true, status: { state: entry.enabled ? 'connected' : 'disabled' } })),
-      { name: 'registered-mcp', configured: true, status: { state: 'connected' } },
-    ],
-    probe: async name => { probeCalls += 1; return { ok: true, toolNames: [name + '.tool'] } },
-    restart: async () => { restartCalls += 1 },
-  }
-  const standaloneEntry = { options: { id: 'pencil', name: '@deepseek-ai/dsh-mcp-client', config: { serverName: 'pencil', transport: 'stdio', command: 'pen', args: ['--app', 'desktop'] } } }
-  const profilePatch = join(temp, 'cordis.patch.yml')
-  await fs.writeFile(profilePatch, [
-    '- id: ui-settings',
-    '  name: "@deepseek-ai/dsh-client-ui-settings"',
-    '  config:',
-    '    enabled: true',
-    '- insert:',
-    '    - id: pencil',
-    '      name: "@deepseek-ai/dsh-mcp-client"',
-    '      config:',
-    '        serverName: pencil',
-    '        transport: stdio',
-    '        command: pen',
-    '- id: tool-bash',
-    '  name: "@deepseek-ai/dsh-tool-bash"',
-    '  disabled: !!js process.platform === "win32"',
-    '',
-  ].join('\n'))
-  let standaloneEnabled = true
-  let setPluginEnableCalls = 0
-  const pluginManager = {
-    listPlugins: async () => [{ entryId: 'include:pencil', patchId: 'pencil', moduleName: '@deepseek-ai/dsh-mcp-client', enabled: standaloneEnabled }],
-    setPluginEnabled: async (_id, enabled) => {
-      setPluginEnableCalls += 1
-      standaloneEnabled = enabled
-      return { application: 'applied', enabled, stage: 'enable', target: 'pencil', changed: true }
-    },
-  }
-  const configEditor = {
-    documentPath: profilePatch,
-    entries: () => [standaloneEntry],
-    edit: async (entry, update) => {
-      if (entry === standaloneEntry) standaloneEntry.options.config = update(standaloneEntry.options.config)
-      else config = update(config)
-    },
-  }
-  const ctx = { get: key => key === 'mcpManager' ? manager : key === 'configEditor' ? configEditor : key === 'pluginManager' ? pluginManager : undefined }
-  await mcp.saveMcp(ctx, { name: 'local', transport: 'stdio', command: 'npx', args: ['-y', 'demo'], env: {}, enabled: true }, mcp.PANEL_APPROVAL)
-  assert.equal((await mcp.listMcp(ctx))[0].command, 'npx')
-  assert.equal((await mcp.listMcp(ctx)).find(row => row.name === 'pencil').source, 'standalone')
-  assert.equal((await mcp.listMcp(ctx)).find(row => row.name === 'pencil').writable, true)
-  assert.equal((await mcp.listMcp(ctx)).find(row => row.name === 'pencil').canToggle, true)
-  await mcp.saveMcp(ctx, { name: 'pencil', originalName: 'pencil', transport: 'stdio', command: 'pen2', args: ['--edited'], env: {}, enabled: true }, mcp.PANEL_APPROVAL)
-  assert.equal(standaloneEntry.options.config.command, 'pen2')
-  assert.deepEqual(standaloneEntry.options.config.args, ['--edited'])
-  config.servers.pencil = { name: 'pencil', transport: 'stdio', command: 'manager-pen', args: [], env: {}, cwd: '', enabled: true }
-  await mcp.saveMcp(ctx, { name: 'pencil', originalName: 'pencil', transport: 'stdio', command: 'manager-pen-2', args: [], env: {}, enabled: true }, mcp.PANEL_APPROVAL)
-  assert.equal(config.servers.pencil.command, 'manager-pen-2')
-  assert.equal(standaloneEntry.options.config.command, 'pen2')
-  delete config.servers.pencil
-  const originalListPlugins = pluginManager.listPlugins
-  pluginManager.listPlugins = async () => [{ entryId: 'include:pencil', patchId: 'pencil', moduleName: '@deepseek-ai/dsh-mcp-client', enabled: true, readOnlyReason: 'management-required' }]
-  const readOnlyStandalone = (await mcp.listMcp(ctx)).find(row => row.name === 'pencil')
-  assert.equal(readOnlyStandalone.writable, false)
-  assert.equal(readOnlyStandalone.canDelete, false)
-  await assert.rejects(() => mcp.saveMcp(ctx, { name: 'pencil', originalName: 'pencil', transport: 'stdio', command: 'blocked', enabled: true }), /不可管理/)
-  await assert.rejects(() => mcp.deleteMcp(ctx, 'pencil', true), /不可管理/)
-  pluginManager.listPlugins = originalListPlugins
-  await mcp.toggleMcp(ctx, 'pencil', false, mcp.PANEL_APPROVAL)
-  assert.equal(standaloneEnabled, false)
-  await mcp.toggleMcp(ctx, 'pencil', true, mcp.PANEL_APPROVAL)
-  assert.equal(standaloneEnabled, true)
-  await mcp.toggleMcp(ctx, 'local', false, mcp.PANEL_APPROVAL)
-  assert.equal(config.servers.local.enabled, false)
-  await mcp.saveMcp(ctx, { name: 'local', originalName: 'local', transport: 'streamable-http', url: 'https://example.com/mcp', headers: { Authorization: 'Bearer test' }, enabled: true }, mcp.PANEL_APPROVAL)
-  assert.equal(config.servers.local.command, '')
-  assert.equal(config.servers.local.url, 'https://example.com/mcp')
-  await mcp.saveMcp(ctx, { name: 'local', originalName: 'local', transport: 'sse', url: 'https://example.com/sse', headers: {}, enabled: true }, mcp.PANEL_APPROVAL)
-  assert.equal(config.servers.local.transport, 'streamable-http')
-  assert.equal(config.servers.local.url, 'https://example.com/sse')
-  assert.deepEqual((await mcp.testMcp(ctx, 'local', mcp.PANEL_APPROVAL)).toolNames, ['local.tool'])
-  await assert.rejects(() => mcp.deleteMcp(ctx, 'local', false), /确认/)
-  await mcp.deleteMcp(ctx, 'local', true)
-  assert.equal(config.servers.local, undefined)
-  config.servers['batch-mcp-a'] = { name: 'batch-mcp-a', transport: 'stdio', command: 'a', args: [], env: {}, cwd: '', enabled: true }
-  config.servers['batch-mcp-b'] = { name: 'batch-mcp-b', transport: 'stdio', command: 'b', args: [], env: {}, cwd: '', enabled: true }
-  await assert.rejects(() => mcp.deleteMcps(ctx, ['batch-mcp-a'], false), /确认/)
-  const batchMcp = await mcp.deleteMcps(ctx, ['batch-mcp-a', 'batch-mcp-b'], true)
-  assert.equal(batchMcp.total, 2)
-  assert.equal(batchMcp.deleted.length, 2)
-  assert.equal(batchMcp.failed.length, 0)
-  assert.equal(config.servers['batch-mcp-a'], undefined)
-  config.servers['batch-mcp-c'] = { name: 'batch-mcp-c', transport: 'stdio', command: 'c', args: [], env: {}, cwd: '', enabled: true }
-  const partialMcp = await mcp.deleteMcps(ctx, ['batch-mcp-c', 'missing-mcp'], true)
-  assert.equal(partialMcp.deleted.length, 1)
-  assert.equal(partialMcp.failed.length, 1)
-
-  const approvalRequests = []
-  const recordApproval = async request => { approvalRequests.push(request) }
-  await mcp.saveMcp(ctx, { name: 'stdio-gated', transport: 'stdio', command: 'npx', args: ['-y', 'gated'], env: {}, enabled: true }, recordApproval)
-  assert.equal(approvalRequests.length, 1)
-  assert.equal(approvalRequests[0].action, 'mcp_save')
-  assert.deepEqual(approvalRequests[0].servers.map(server => server.name), ['stdio-gated'])
-  assert.equal(approvalRequests[0].servers[0].command, 'npx')
-  assert.deepEqual(approvalRequests[0].servers[0].args, ['-y', 'gated'])
-  approvalRequests.length = 0
-  await mcp.saveMcp(ctx, { name: 'http-gated', transport: 'streamable-http', url: 'https://example.com/mcp', headers: {}, enabled: true }, recordApproval)
-  assert.equal(approvalRequests.length, 0)
-  await mcp.saveMcp(ctx, { name: 'disabled-gated', transport: 'stdio', command: 'npx', args: ['off'], env: {}, enabled: false }, recordApproval)
-  assert.equal(approvalRequests.length, 0)
-  assert.equal(config.servers['disabled-gated'].enabled, false)
-  await mcp.toggleMcp(ctx, 'disabled-gated', true, recordApproval)
-  assert.equal(approvalRequests.length, 1)
-  assert.equal(approvalRequests[0].action, 'mcp_toggle')
-  approvalRequests.length = 0
-  await mcp.toggleMcp(ctx, 'disabled-gated', false, recordApproval)
-  assert.equal(approvalRequests.length, 0)
-  await mcp.toggleMcp(ctx, 'pencil', false, recordApproval)
-  assert.equal(approvalRequests.length, 0)
-  await mcp.toggleMcp(ctx, 'pencil', true, recordApproval)
-  assert.equal(approvalRequests.length, 1)
-  assert.equal(approvalRequests[0].servers[0].name, 'pencil')
-  approvalRequests.length = 0
-  const liveStandaloneSave = await mcp.saveMcp(ctx, { name: 'pencil', originalName: 'pencil', transport: 'stdio', command: 'pen-gated', args: [], env: {}, enabled: true }, recordApproval)
-  assert.equal(approvalRequests.length, 1)
-  assert.equal(approvalRequests[0].action, 'mcp_save')
-  assert.equal(liveStandaloneSave.enabled, true)
-  await mcp.toggleMcp(ctx, 'pencil', false, mcp.PANEL_APPROVAL)
-  approvalRequests.length = 0
-  const disabledStandaloneSave = await mcp.saveMcp(ctx, { name: 'pencil', originalName: 'pencil', transport: 'stdio', command: 'pen-off', args: [], env: {}, enabled: true }, recordApproval)
-  assert.equal(approvalRequests.length, 0)
-  assert.equal(disabledStandaloneSave.enabled, false)
-  await mcp.toggleMcp(ctx, 'pencil', true, mcp.PANEL_APPROVAL)
-  const standaloneCallsBeforeRace = setPluginEnableCalls
-  await assert.rejects(() => mcp.toggleMcp(ctx, 'pencil', true, async () => {
-    standaloneEntry.options.config = { ...standaloneEntry.options.config, command: 'pen-race' }
-  }), /审批期间已变化/)
-  assert.equal(setPluginEnableCalls, standaloneCallsBeforeRace)
-  assert.equal(standaloneEnabled, true)
-  standaloneEntry.options.config = { ...standaloneEntry.options.config, command: 'pen-off' }
-  approvalRequests.length = 0
-  await mcp.testMcp(ctx, 'stdio-gated', recordApproval)
-  assert.equal(approvalRequests[0].action, 'mcp_test')
-  approvalRequests.length = 0
-  await mcp.restartMcp(ctx, 'stdio-gated', recordApproval)
-  assert.equal(approvalRequests[0].action, 'mcp_restart')
-  approvalRequests.length = 0
-  await mcp.testMcp(ctx, 'http-gated', recordApproval)
-  await mcp.restartMcp(ctx, 'http-gated', recordApproval)
-  assert.equal(approvalRequests.length, 0)
-  const refused = async () => { throw new Error('宿主拒绝了审批') }
-  await assert.rejects(() => mcp.toggleMcp(ctx, 'disabled-gated', true, refused), /宿主拒绝/)
-  assert.equal(config.servers['disabled-gated'].enabled, false)
-  await assert.rejects(() => mcp.saveMcp(ctx, { name: 'refused-gated', transport: 'stdio', command: 'npx', env: {}, enabled: true }, refused), /宿主拒绝/)
-  assert.equal(config.servers['refused-gated'], undefined)
-  await assert.rejects(() => mcp.saveMcp(ctx, { name: 'missing-gated', transport: 'stdio', command: 'npx', env: {}, enabled: true }), /缺少审批上下文/)
-  assert.equal(config.servers['missing-gated'], undefined)
-  await assert.rejects(() => mcp.saveMcp(ctx, { name: '__proto__', transport: 'stdio', command: 'npx', enabled: false }, mcp.PANEL_APPROVAL), /保留名称/)
-  assert.equal(Object.getPrototypeOf(config.servers), Object.prototype)
-  await assert.rejects(() => mcp.toggleMcp(ctx, '__proto__', true, mcp.PANEL_APPROVAL), /无效的 MCP 名称/)
-  config.servers['race-toggle'] = { name: 'race-toggle', transport: 'stdio', command: 'race-one', args: [], env: {}, cwd: '', enabled: false }
-  await assert.rejects(() => mcp.toggleMcp(ctx, 'race-toggle', true, async () => {
-    config.servers['race-toggle'].command = 'race-two'
-  }), /审批期间已变化/)
-  assert.equal(config.servers['race-toggle'].enabled, false)
-  const probesBeforeRace = probeCalls
-  await assert.rejects(() => mcp.testMcp(ctx, 'race-toggle', async () => {
-    config.servers['race-toggle'].command = 'race-three'
-  }), /审批期间已变化/)
-  assert.equal(probeCalls, probesBeforeRace)
-  const restartsBeforeRace = restartCalls
-  await assert.rejects(() => mcp.restartMcp(ctx, 'race-toggle', async () => {
-    config.servers['race-toggle'].command = 'race-four'
-  }), /审批期间已变化/)
-  assert.equal(restartCalls, restartsBeforeRace)
-  await assert.rejects(() => mcp.toggleMcp(ctx, 'race-toggle', true), /缺少审批上下文/)
-
-  const batchApprovals = []
-  const batchSaved = await mcp.saveMcpBatch(ctx, [
-    { name: 'batch-stdio', transport: 'stdio', command: 'batch-cmd', args: ['--a'], env: {}, enabled: true },
-    { name: 'batch-http', transport: 'streamable-http', url: 'https://example.com/batch', headers: {}, enabled: true },
-  ], async request => { batchApprovals.push(request) })
-  assert.deepEqual(batchSaved.saved.map(row => row.name), ['batch-stdio', 'batch-http'])
-  assert.equal(batchApprovals.length, 1)
-  assert.deepEqual(batchApprovals[0].servers.map(server => server.name), ['batch-stdio'])
-  assert.equal(config.servers['batch-stdio'].command, 'batch-cmd')
-  assert.equal(config.servers['batch-http'].url, 'https://example.com/batch')
-  const batchCount = Object.keys(config.servers).length
-  await assert.rejects(() => mcp.saveMcpBatch(ctx, [
-    { name: 'batch-ok', transport: 'stdio', command: 'ok', enabled: false },
-    { name: 'batch-bad', transport: 'stdio', command: '', enabled: true },
-  ], async () => {}), /启动命令/)
-  assert.equal(Object.keys(config.servers).length, batchCount)
-  assert.equal(config.servers['batch-ok'], undefined)
-  await assert.rejects(() => mcp.saveMcpBatch(ctx, [
-    { name: 'batch-stdio', transport: 'stdio', command: 'duplicate', enabled: false },
-  ], async () => {}), /同名/)
-  await assert.rejects(() => mcp.saveMcpBatch(ctx, [
-    { name: 'batch-no-context', transport: 'stdio', command: 'x', enabled: true },
-  ]), /缺少审批上下文/)
-  assert.equal(config.servers['batch-no-context'], undefined)
-
-  const registeredApprovals = []
-  const probesBeforeRegistered = probeCalls
-  await mcp.testMcp(ctx, 'registered-mcp', async request => { registeredApprovals.push(request) })
-  assert.equal(probeCalls, probesBeforeRegistered + 1)
-  assert.equal(registeredApprovals.length, 1)
-  assert.equal(registeredApprovals[0].action, 'mcp_test')
-  assert.deepEqual(registeredApprovals[0].servers, [{ name: 'registered-mcp', registered: true }])
-  const restartsBeforeRegistered = restartCalls
-  await assert.rejects(() => mcp.restartMcp(ctx, 'registered-mcp', async () => { throw new Error('宿主拒绝') }), /宿主拒绝/)
-  assert.equal(restartCalls, restartsBeforeRegistered)
-  await assert.rejects(() => mcp.testMcp(ctx, 'registered-mcp'), /缺少审批上下文/)
-
-  await fs.mkdir(join(temp, '.codex'), { recursive: true })
-  await fs.writeFile(join(temp, '.claude.json'), JSON.stringify({ mcpServers: {
-    pencil: { command: 'should-not-overwrite' },
-    'remote-app': { command: 'npx', args: ['-y', 'remote'], env: { TOKEN: 'secret' } },
-    'sse-app': { type: 'sse', url: 'https://example.com/sse', headers: { 'X-Test': 'yes' } },
-    'run-app': { command: 'run-app-cmd', args: ['--go'] },
-    'quiet-app': { command: 'quiet-cmd' },
-  } }))
-  await fs.writeFile(join(temp, '.codex', 'config.toml'), '[mcp_servers.codex-app]\ncommand = "codex-mcp"\nargs = ["--stdio"]\n[mcp_servers.pencil]\ncommand = "different-pencil"\n')
-  let preview = await mcp.listMcpImports(ctx, temp)
-  assert.equal(preview.servers.filter(row => row.name === 'pencil').length, 2)
-  assert.ok(preview.servers.filter(row => row.name === 'pencil').every(row => row.conflict && row.exists))
-  assert.equal(preview.servers.find(row => row.name === 'remote-app').env, undefined)
-  assert.equal(preview.servers.find(row => row.name === 'sse-app').transport, 'streamable-http')
-  assert.equal(preview.servers.find(row => row.name === 'sse-app').url, 'https://example.com/sse')
-  const staleId = preview.servers.find(row => row.name === 'remote-app').id
-  const claude = JSON.parse(await fs.readFile(join(temp, '.claude.json'), 'utf8'))
-  claude.mcpServers['remote-app'].command = 'changed-after-preview'
-  await fs.writeFile(join(temp, '.claude.json'), JSON.stringify(claude))
-  await assert.rejects(() => mcp.importMcp(ctx, [staleId], temp, false, mcp.PANEL_APPROVAL), /预览后变化|重新扫描/)
-  assert.equal(config.servers['remote-app'], undefined)
-  preview = await mcp.listMcpImports(ctx, temp)
-  const imported = await mcp.importMcp(ctx, [
-    preview.servers.find(row => row.name === 'remote-app').id,
-    preview.servers.find(row => row.name === 'codex-app').id,
-    preview.servers.find(row => row.name === 'pencil').id,
-  ], temp, false, mcp.PANEL_APPROVAL)
-  assert.deepEqual(imported.imported.sort(), ['codex-app', 'remote-app'])
-  assert.deepEqual(imported.skipped, ['pencil'])
-  assert.equal(config.servers['remote-app'].command, 'changed-after-preview')
-  assert.equal(config.servers['codex-app'].command, 'codex-mcp')
-  assert.equal(config.servers['remote-app'].env.TOKEN, 'secret')
-  assert.equal(config.servers['remote-app'].enabled, false)
-
-  const removedStandalone = await mcp.deleteMcp(ctx, 'pencil', true)
-  assert.equal(removedStandalone.deleted, true)
-  assert.equal(removedStandalone.standalone, true)
-  assert.ok(await fs.stat(removedStandalone.backup))
-  const savedPatch = await fs.readFile(profilePatch, 'utf8')
-  assert.doesNotMatch(savedPatch, /id: pencil/)
-  assert.match(savedPatch, /!!js process\.platform/)
-  const directRemoval = mcp.removePatchEntry('- insert:\n    - id: keep\n      name: keep\n', 'missing')
-  assert.equal(directRemoval.removed, false)
-  assert.equal(config.servers['codex-app'].enabled, false)
-
-  const importApprovals = []
-  preview = await mcp.listMcpImports(ctx, temp)
-  const runImport = await mcp.importMcp(ctx, [preview.servers.find(row => row.name === 'run-app').id], temp, true, async request => { importApprovals.push(request) })
-  assert.deepEqual(runImport.imported, ['run-app'])
-  assert.equal(importApprovals.length, 1)
-  assert.equal(importApprovals[0].action, 'mcp_import')
-  assert.deepEqual(importApprovals[0].servers.map(server => server.name), ['run-app'])
-  assert.equal(config.servers['run-app'].enabled, true)
-  const quietApprovals = []
-  const quietImport = await mcp.importMcp(ctx, [preview.servers.find(row => row.name === 'quiet-app').id], temp, false, async request => { quietApprovals.push(request) })
-  assert.deepEqual(quietImport.imported, ['quiet-app'])
-  assert.equal(quietApprovals.length, 0)
-  assert.equal(config.servers['quiet-app'].enabled, false)
-
   const updateCalls = []
   const registryManager = {
     listBundles: async () => [{ name: 'dsh-capability-switch', version: '1.0.0', source: 'dsh-capability-switch@1.0.0', update: 'registry' }],
@@ -767,12 +486,23 @@ try {
   }
   const webServer = { register: route => { routes.set(route.path, route); return () => {} } }
   const workspaceRecords = []
+  const workspaceDirectories = new Map()
+  let environmentSequence = 0
   const workspaceRegistry = {
+    environments: {
+      mainDirectory: id => {
+        const directory = workspaceDirectories.get(id)
+        if (directory === undefined) throw new Error('unknown environment: ' + id)
+        return directory
+      },
+    },
     list: () => workspaceRecords,
     create: async (workspacePath, title) => {
-      const existing = workspaceRecords.find(workspace => workspace.path === workspacePath)
+      const existing = workspaceRecords.find(workspace => workspaceDirectories.get(workspace.defaultEnvironmentId) === workspacePath)
       if (existing) return existing
-      const workspace = { id: 'workspace-' + (workspaceRecords.length + 1), path: workspacePath, title: title || basename(workspacePath) }
+      const defaultEnvironmentId = 'environment-' + (++environmentSequence)
+      workspaceDirectories.set(defaultEnvironmentId, workspacePath)
+      const workspace = { id: 'workspace-' + (workspaceRecords.length + 1), defaultEnvironmentId, title: title || basename(workspacePath) }
       workspaceRecords.push(workspace)
       return workspace
     },
@@ -806,10 +536,8 @@ try {
     tools: { register: value => { agentTool = value; return () => {} } },
     effect: fn => { fn(); return () => {} },
     get: key => {
-      if (key === 'mcpManager') return manager
       if (key === 'pluginManager') return hostUpdateManager
       if (key === 'webServer') return webServer
-      if (key === 'configEditor') return configEditor
       if (key === 'approval') return approvalAvailable ? approvalService : undefined
       if (key === 'sandboxPolicy') return sandboxPolicyAvailable ? sandboxPolicy : undefined
       if (key === 'skills') return hostRefreshSkills
@@ -820,7 +548,9 @@ try {
     },
   }
   host.apply(hostCtx, {})
-  assert.equal(routes.size, 25)
+  assert.equal(routes.size, 16)
+  assert.equal([...routes.keys()].some(path => path.includes('/mcp/')), false)
+  assert.equal(agentTool.parameters.properties.action.enum.some(action => action.startsWith('mcp_')), false)
   assert.ok([...routes.values()].every(route => route.auth === 'required'))
   assert.equal(agentTool.output.schema.type, 'object')
   const listed = await agentTool.execute({ action: 'list' })
@@ -897,13 +627,6 @@ try {
   const deletedRouteZip = await invoke('/__dsh-capability-switch/skill/delete-batch', 'POST', { items: [{ path: importedRouteZip.data.path }], confirm: true })
   assert.equal(deletedRouteZip.status, 200)
   assert.equal(deletedRouteZip.data.deleted.length, 1)
-  config.servers['route-mcp-a'] = { name: 'route-mcp-a', transport: 'stdio', command: 'a', args: [], env: {}, cwd: '', enabled: false }
-  config.servers['route-mcp-b'] = { name: 'route-mcp-b', transport: 'stdio', command: 'b', args: [], env: {}, cwd: '', enabled: false }
-  const deletedRouteMcps = await invoke('/__dsh-capability-switch/mcp/delete-batch', 'POST', { names: ['route-mcp-a', 'route-mcp-b'], confirm: true })
-  assert.equal(deletedRouteMcps.status, 200)
-  assert.equal(deletedRouteMcps.data.deleted.length, 2)
-  assert.equal(config.servers['route-mcp-a'], undefined)
-  assert.equal(config.servers['route-mcp-b'], undefined)
   const updateCheck = await invoke('/__dsh-capability-switch/update/check', 'POST', {})
   assert.equal(updateCheck.status, 200)
   assert.equal(updateCheck.data.state, 'available')
@@ -923,22 +646,6 @@ try {
   assert.ok(projectCreateResponse.data.path.startsWith(join(projectWorkspace, '.agents', 'skills')))
   await skills.deleteSkill(projectCreateResponse.data.path, true, projectWorkspace)
   assert.ok(hostRefreshCount > refreshBeforeRoute)
-
-  hostApprovals.length = 0
-  const panelMcpSave = await invoke('/__dsh-capability-switch/mcp/save', 'POST', { name: 'route-mcp', transport: 'stdio', command: 'route-cmd', args: [], env: {}, enabled: true })
-  assert.equal(panelMcpSave.status, 200)
-  assert.equal(config.servers['route-mcp'].command, 'route-cmd')
-  await invoke('/__dsh-capability-switch/mcp/toggle', 'POST', { name: 'route-mcp', enabled: false })
-  const panelMcpEnable = await invoke('/__dsh-capability-switch/mcp/toggle', 'POST', { name: 'route-mcp', enabled: true })
-  assert.equal(panelMcpEnable.status, 200)
-  assert.equal(config.servers['route-mcp'].enabled, true)
-  const panelBatch = await invoke('/__dsh-capability-switch/mcp/save-batch', 'POST', { servers: [{ name: 'route-batch', transport: 'stdio', command: 'route-batch-cmd', args: [], env: {}, enabled: true }] })
-  assert.equal(panelBatch.status, 200)
-  assert.equal(config.servers['route-batch'].command, 'route-batch-cmd')
-  const panelRegisteredTest = await invoke('/__dsh-capability-switch/mcp/test', 'POST', { name: 'registered-mcp' })
-  assert.equal(panelRegisteredTest.status, 200)
-  assert.equal(panelRegisteredTest.data.ok, true)
-  assert.equal(hostApprovals.length, 0)
 
   const workspaceExec = { agent: { id: 'test-session', session: { id: 'test-session' } }, callId: 'call-workspace', signal: new AbortController().signal }
   hostApprovals.length = 0
@@ -1011,60 +718,7 @@ try {
   assert.equal(workspaceRecords.length, workspaceCountBeforeNoAgent)
   agentsInitiator = { id: 'test-session' }
 
-  const exec = { agent: { id: 'test-session' }, callId: 'call-approval', signal: new AbortController().signal }
-  hostApprovals.length = 0
-  const toolSaved = await agentTool.execute({ action: 'mcp_save', server: { name: 'tool-stdio', transport: 'stdio', command: 'tool-cmd', args: ['--flag'], env: {}, enabled: true } }, exec)
-  assert.equal(toolSaved.name, 'tool-stdio')
-  assert.equal(hostApprovals.length, 1)
-  assert.equal(hostApprovals[0].toolName, 'capability_manager')
-  assert.equal(hostApprovals[0].callId, 'call-approval')
-  assert.equal(hostApprovals[0].agent.id, 'test-session')
-  assert.equal(hostApprovals[0].signal, exec.signal)
-  assert.match(hostApprovals[0].reason, /stdio/)
-  assert.match(hostApprovals[0].reason, /tool-stdio/)
-  assert.match(hostApprovals[0].displayReason.en, /Allow/)
-  assert.match(hostApprovals[0].displayReason.en, /tool-cmd --flag/)
-  assert.match(hostApprovals[0].displayReason.zh, /允许/)
-  assert.match(hostApprovals[0].displayReason.zh, /tool-cmd --flag/)
-  hostApprovals.length = 0
-  await agentTool.execute({ action: 'mcp_save', server: { name: 'tool-http', transport: 'streamable-http', url: 'https://example.com/mcp', headers: {}, enabled: true } }, exec)
-  assert.equal(hostApprovals.length, 0)
-  await agentTool.execute({ action: 'mcp_save', server: { name: 'tool-disabled', transport: 'stdio', command: 'off', enabled: false } }, exec)
-  assert.equal(hostApprovals.length, 0)
-  assert.equal(config.servers['tool-disabled'].enabled, false)
-  hostApprovals.length = 0
-  await agentTool.execute({ action: 'mcp_toggle', name: 'tool-stdio', enabled: false }, exec)
-  assert.equal(hostApprovals.length, 0)
-  assert.equal(config.servers['tool-stdio'].enabled, false)
-  hostApprovals.length = 0
-  await agentTool.execute({ action: 'mcp_restart', name: 'registered-mcp' }, exec)
-  assert.equal(hostApprovals.length, 1)
-  assert.match(hostApprovals[0].reason, /plugin-registered/)
-  assert.match(hostApprovals[0].displayReason.zh, /由其他插件注册/)
-  assert.match(hostApprovals[0].displayReason.en, /registered by another plugin/)
-  approvalOutcome = 'rejected'
-  await assert.rejects(() => agentTool.execute({ action: 'mcp_toggle', name: 'tool-stdio', enabled: true }, exec), /未批准/)
-  assert.equal(config.servers['tool-stdio'].enabled, false)
-  await assert.rejects(() => agentTool.execute({ action: 'mcp_restart', name: 'tool-stdio' }, exec), /未批准/)
-  approvalOutcome = 'cancelled'
-  await assert.rejects(() => agentTool.execute({ action: 'mcp_test', name: 'tool-stdio' }, exec), /取消/)
-  approvalOutcome = 'unavailable'
-  await assert.rejects(() => agentTool.execute({ action: 'mcp_toggle', name: 'tool-stdio', enabled: true }, exec), /审批通道/)
-  approvalAvailable = false
-  approvalOutcome = 'allowed-once'
-  await assert.rejects(() => agentTool.execute({ action: 'mcp_test', name: 'tool-stdio' }, exec), /审批服务/)
-  approvalAvailable = true
-  hostApprovals.length = 0
-  agentsInitiator = undefined
-  await assert.rejects(() => agentTool.execute({ action: 'mcp_restart', name: 'tool-stdio' }, { callId: 'call-no-agent', signal: exec.signal }), /没有可路由的 Agent/)
-  assert.equal(hostApprovals.length, 0)
-  agentsInitiator = { id: 'test-session' }
-  approvalOutcome = 'rejected'
-  await assert.rejects(() => agentTool.execute({ action: 'mcp_save', server: { name: 'tool-refused', transport: 'stdio', command: 'nope', enabled: true } }, exec), /未批准/)
-  assert.equal(config.servers['tool-refused'], undefined)
-  approvalOutcome = 'allowed-once'
-
-  console.log('UI i18n (8 locales), Skills and MCP batch delete, ZIP import, localized releases, MCP listing/import/control, approval gates, workspace authorization, Host routes, and agent tool passed.')
+  console.log('UI i18n (8 locales), Skills batch delete, ZIP import, localized releases, workspace authorization, Host routes, and agent tool passed.')
 } finally {
   if (resolve(temp).startsWith(resolve(tmpdir()))) await fs.rm(temp, { recursive: true, force: true })
 }

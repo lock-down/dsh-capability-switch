@@ -1,18 +1,16 @@
 <p align="right"><a href="README.md">中文</a> | <a href="README.en.md">English</a> | <a href="README.ja.md">日本語</a> | <a href="README.es.md">Español</a> | <a href="README.fr.md">Français</a> | <a href="README.de.md">Deutsch</a> | <a href="README.ru.md">Русский</a> | <a href="README.pt.md">Português</a></p>
 
-# DSH 技能与 MCP 管理
+# DSH 技能管理
 
-一个 DSH 侧边栏插件，用来管理本机的 Skills 和 MCP。界面使用 DSH 主题令牌，不嵌入 iframe，入口固定为 `技能与MCP`。
+一个 DSH 侧边栏插件，用来管理本机的 Skills。界面使用 DSH 主题令牌，不嵌入 iframe，入口固定为 `技能管理`。
 
 它在 Host 层接管 DSH 的技能扫描结果，默认不把 `~/.agents/skills` 全量加载到系统技能目录。只有你明确同步的技能才会进入 DSH，让 DSH 的技能列表保持干净、可控。
-
-![Skills 管理界面](docs/screenshots/overview.png)
 
 ## 多语言
 
 插件界面跟随 **DSH 设置 → 通用设置 → 语言**，支持 DSH 当前提供的 8 种语言：中文、English、日本語、Español、Français、Deutsch、Русский、Português。
 
-切换 DSH 语言后，插件界面会自动更新。Skills 和 MCP 的列表内容不做翻译：技能名称、描述、SKILL.md 内容、命令和 URL 都按原语言呈现。
+切换 DSH 语言后，插件界面会自动更新。Skills 列表内容不做翻译：技能名称、描述和 SKILL.md 内容按原语言呈现。
 
 插件元数据已为 8 种语言提供本地化标题和说明。README 提供 8 种语言版本；Release Note 提供中文和英文版本，完整参考文档保留中文和英文。
 
@@ -94,7 +92,7 @@ $WORKSPACE/.agents/skills
 
 项目级技能由 DSH 的文件系统技能 provider 加载。插件负责统一展示和管理，不复制文件。
 
-`default`、`desktop` 等名称是 DSH profile，只决定插件配置和 MCP 配置所在位置，不决定项目级技能目录。Skills 页脚显示用户级技能目录，MCP 页不显示目录信息。
+`default`、`desktop` 等名称是 DSH profile，只决定插件配置所在位置，不决定项目级技能目录。页脚显示用户级技能目录。
 
 项目技能支持新建、编辑、启停和删除。新建时可绑定已有工作区，或创建并注册新工作区；新工作区默认放在 `~/Documents` 下，也可以在弹窗中修改父目录。
 
@@ -104,34 +102,9 @@ Agent 工具创建并注册工作区前，先按当前会话的文件策略检�
 
 项目级 `.dsh/skills` 由 DSH 管理，插件只展示。全局 `~/.agents/skills` 只读；通过同步链接编辑技能时，修改会写回该 Agent 源目录。复制模式只修改 DSH 本地副本，并用指纹判断源变化和本地修改。
 
-### MCP
-
-- 新增、编辑、启停、删除、连接测试和重新连接。
-- 支持勾选多个 MCP 批量删除；独立实例会先备份 profile 补丁，部分失败会逐项反馈。
-- 管理 MCP Manager 中的配置，也能显示直接挂载的独立 `@deepseek-ai/dsh-mcp-client` 实例。
-- 独立实例可直接编辑连接参数、启停和删除。删除前会备份 profile 补丁，再移除对应配置行。
-- 连接类型支持 `stdio` 和 `SSE / Streamable HTTP`。SSE 配置统一由 DSH 的 Streamable HTTP 传输承载。
-- 编辑支持表单和 JSON 两种方式。JSON 接受 `mcpServers` 包装对象或单个服务器配置；新建时可一次保存多个服务器，编辑时只能保存一个。
-- JSON 多服务器新建会先校验全部条目并完成审批，再一次性写入；任一失败不会留下部分配置。
-- JSON 中的 `type: "sse"` 或 `transport: "sse"` 会映射为 DSH 的 `streamable-http`。
-- 从 Claude Code、Codex、Gemini CLI、OpenCode 和 Cursor 导入用户级 MCP 配置。
-- 导入前显示预览和来源。默认不勾选，默认导入为停用。
-- 预览后来源变化会拒绝导入，避免执行未经确认的命令。
-- 同名现有条目会跳过；同名但配置不同时按来源分开显示。
-- Agent 工具在保存并启动、启用、重启、连接测试和导入并启用 stdio MCP 前请求宿主审批。
-- 审批未通过、被取消、没有审批通道或当前会话不提供审批提示时，操作直接失败，不写入配置，也不启动进程。
-- 启用、重启和连接测试在审批通过后会再次校验 stdio 配置；审批期间命令发生变化时拒绝执行。保存和导入写入的是审批时的配置。
-- 只在操作真的会启动本机 stdio 命令时请求审批；HTTP MCP、停用、删除和未启用导入不额外询问。
-- Agent 对插件注册型 MCP 执行连接测试或重启时也会请求审批；这类服务由其他插件注册，无法读取传输类型，因此按可能启动本机命令处理。
-- 面板中的操作由你直接发起，不重复弹出审批。
-
-DSH 默认的 `danger-full-access` 权限预设会把审批策略设为 `never`，此时这些 Agent 操作会被直接拒绝；需要审批时请切换到允许审批的权限预设，或直接在面板中操作。
-
-![MCP 管理界面](docs/screenshots/mcp.png)
-
 ## 安装
 
-当前版本已验证 DSH `0.3.0-alpha.1`，同时保留对 `0.2.3-alpha.2` 的兼容。DSH 的其他版本可能调整服务接口。
+当前版本针对 DSH `0.4.0-alpha.1` 开发和验证。DSH 的其他版本可能调整服务接口。
 
 从 npm 安装，支持自动更新：
 
@@ -147,14 +120,14 @@ cd dsh-capability-switch
 npm install --ignore-scripts
 ```
 
-在 DSH 中打开“插件”，选择“添加插件”，然后选择这个目录。安装完成后，左侧边栏会出现 `技能与MCP`。
+在 DSH 中打开“插件”，选择“添加插件”，然后选择这个目录。安装完成后，左侧边栏会出现 `技能管理`。
 
-也可以下载 GitHub Release 中的 `dsh-capability-switch-1.6.4.tgz`，解压后按上面的目录方式安装。
+也可以下载 GitHub Release 中的 `dsh-capability-switch-1.7.0.tgz`，解压后按上面的目录方式安装。
 
 从 GitHub 固定版本安装（Git 安装不会自动更新）：
 
 ```bash
-dsh plugin --profile desktop add "git+https://github.com/lock-down/dsh-capability-switch.git#v1.6.4"
+dsh plugin --profile desktop add "git+https://github.com/lock-down/dsh-capability-switch.git#v1.7.0"
 ```
 
 ## 自动更新
@@ -167,21 +140,21 @@ dsh plugin --profile desktop add "git+https://github.com/lock-down/dsh-capabilit
 - 只选择 `bundle: true`、未弃用、非预发布且兼容当前 DSH 的版本。
 - 更新通过 DSH 的 `pluginManager.updateBundle` 完成。
 - 有 HMR 时安装后自动加载；没有 HMR 时提示重启 DSH。
-- 自动更新不会修改 Skills、MCP、工作区或同步状态。
+- 自动更新不会修改 Skills、工作区或同步状态。
 
-顶部显示当前版本、自动更新开关、“版本说明”和“检查更新”。发现新版本时，状态条会同时显示最新版本号和当前版本号，并提供“更新到该版本”按钮；没有可用更新时，手动检查会明确显示“当前已是最新版本”和当前版本号。更新检查只刷新更新状态，不会重新加载或禁用 Skills、MCP 列表。关闭自动更新后仍可手动检查和安装。设置保存在 `~/.dsh/capability-switch/update-preferences.json`。
+顶部显示当前版本、自动更新开关、“版本说明”和“检查更新”。发现新版本时，状态条会同时显示最新版本号和当前版本号，并提供“更新到该版本”按钮；没有可用更新时，手动检查会明确显示“当前已是最新版本”和当前版本号。更新检查只刷新更新状态，不会重新加载或禁用 Skills 列表。关闭自动更新后仍可手动检查和安装。设置保存在 `~/.dsh/capability-switch/update-preferences.json`。
 
 “版本说明”读取本仓库的 GitHub Releases，显示最新 Release 的名称、版本、发布日期、说明和可折叠的历史版本。当前版本优先使用包内 `docs/releases` 的中英文说明，其他历史版本回退到 GitHub 原文。结果缓存 10 分钟，也可以手动刷新；读取失败时显示错误和重试入口。
 
 `1.5.0` 是首个带自动更新机制的版本；`1.4.9` 及更早版本需要手动安装一次 `1.5.0`，之后的新版本才会自动更新。
 
-更新检查会访问 npm registry 读取版本列表，版本说明会访问 GitHub Releases API；不会上传本机 Skills 或 MCP 配置。
+更新检查会访问 npm registry 读取版本列表，版本说明会访问 GitHub Releases API；不会上传本机 Skills 配置。
 
 ## 使用
 
 ### 同步 Skills
 
-1. 打开 `技能与MCP` 的 Skills 标签。
+1. 打开 `技能管理` 面板。
 2. 点击“从 Agent 目录同步”。
 3. 选择同步方式：
    - 软链模式：Windows 需要开启开发者模式。
@@ -206,7 +179,7 @@ dsh plugin --profile desktop add "git+https://github.com/lock-down/dsh-capabilit
 
 ### 批量删除 Skills
 
-1. 在 Skills 标签勾选要删除的技能，可先“全选”或按当前搜索过滤后全选。
+1. 在技能列表勾选要删除的技能，可先“全选”或按当前搜索过滤后全选。
 2. 点击“批量删除”，确认列表和数量。
 3. 删除逐项执行，结果会显示成功数和失败原因。
 
@@ -226,21 +199,6 @@ dsh plugin --profile desktop add "git+https://github.com/lock-down/dsh-capabilit
 2. 查看最新 Release 的说明和发布日期。
 3. 展开“历史版本”查看旧 Release 说明，或打开 GitHub 查看完整页面。
 
-### 批量删除 MCP
-
-1. 在 MCP 标签勾选要删除的 MCP，可先“全选”或按当前搜索过滤后全选。
-2. 点击“批量删除”，确认列表和数量。
-3. 删除逐项执行，运行中的连接会关闭；独立实例会先备份 profile 补丁，部分失败会显示原因。
-
-### 导入 MCP
-
-1. 切到 MCP 标签，点击“从应用导入”。
-2. 选择要读取的条目。
-3. 按需要勾选“导入后立即启用”。默认导入为停用，stdio MCP 不会启动本机命令。
-4. 点击“导入选中项”。
-
-导入只读取其他应用的用户级配置，不改写来源文件。
-
 ## 数据与权限
 
 插件只访问本机文件和固定的公开网络端点：
@@ -252,11 +210,8 @@ dsh plugin --profile desktop add "git+https://github.com/lock-down/dsh-capabilit
 - `~/.dsh/capability-switch/skill-sync-backups`
 - `~/.dsh/capability-switch/skill-sync-state.json`
 - `~/.dsh/capability-switch/update-preferences.json`
-- 当前 DSH profile 的 `cordis.patch.yml`
 
-删除独立 MCP 前，原 profile 补丁会备份到 `~/.dsh/capability-switch/backups`。
-
-网络访问仅限 npm registry（自动更新）和 `api.github.com` 上的本仓库 Releases（版本说明）。插件不上传技能、MCP 配置或凭据；MCP 连接由 DSH 的 MCP Manager 和对应 MCP 服务处理。
+网络访问仅限 npm registry（自动更新）和 `api.github.com` 上的本仓库 Releases（版本说明）。插件不上传技能配置或凭据。
 
 ## 开发
 
@@ -293,23 +248,15 @@ pwsh -File test/run-windows.ps1 -NodePath 'C:\Program Files\nodejs\node.exe'
 - 所有已注册工作区的项目技能扫描与跨工作区编辑
 - 已注册工作区鉴权，拒绝未注册路径
 - 工作区创建的会话可写范围判断、范围外审批、只读/无策略/无审批/无 Agent 失败关闭、符号链接越界和面板直连
-- MCP 导入预览、冲突处理和默认停用
-- 独立 MCP 编辑、只读权限、启停、补丁删除和备份
-- MCP 启动操作的宿主审批、拒绝后不写入配置、审批期间配置变化时拒绝执行、缺少审批上下文时失败关闭，以及 HTTP 与停用操作不请求审批
-- 插件注册型 MCP 的连接测试与重启审批
-- MCP 批量删除的成功、失败与部分完成
-- 批量保存 MCP 的整批校验与一次写入
-- MCP 名称拒绝保留键，面板连接测试显示后端错误
 - 更新应用前的安装来源、候选版本与返回值校验
-- SSE 映射、表单与 JSON 编辑
 - 同步模式识别（软链/复制）与复制基线匹配
 - 技能批量删除的成功、失败与部分完成
 - ZIP 技能包解析、附属文件导入、目录穿越与多 SKILL.md 拒绝
 - Release 说明缓存、链接校验与请求失败
 - Host 路由、ZIP/批量删除路由、代理工具和无损 JSON 输出
-- 面板路由的 required 鉴权声明、冷会话观测租约释放与 DSH 0.2.3 兼容检查
+- 面板路由的 required 鉴权声明、冷会话观测租约释放与 DSH 0.4 工作区环境 API 兼容
 - npm registry 更新检查、稳定版本筛选、无更新状态和本地安装拒绝自动更新
-- 更新操作与 Skills、MCP 列表状态及 busy 状态隔离
+- 更新操作与 Skills 列表状态及 busy 状态隔离
 - UI 词典覆盖 DSH 的 8 种语言，键集合与占位符一致，语言切换自动重绘
 
 主要文件：
@@ -319,9 +266,7 @@ pwsh -File test/run-windows.ps1 -NodePath 'C:\Program Files\nodejs\node.exe'
 - `lib/skills.js`：Skills 管理、同步、批量删除和 ZIP 导入
 - `lib/zip.js`：ZIP 技能包安全解析
 - `lib/releases.js`：GitHub Release 说明读取与缓存
-- `lib/mcp.js`：MCP 管理和独立实例操作
 - `lib/update.js`：npm 自动更新检查、下载和 DSH 插件管理器更新
-- `lib/imports.js`：其他应用的 MCP 配置读取
 - `locale/*.json`：插件标题和说明的 8 语言元数据
 - `docs/releases`：当前版本 Release 说明的多语言副本
 

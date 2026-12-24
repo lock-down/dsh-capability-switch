@@ -1,5 +1,15 @@
 # 更新记录
 
+## 1.7.0
+
+适配 DSH 0.4.0-alpha.1，并移除 MCP 管理功能。
+
+- 适配 DSH 0.4 工作区环境 API：通过 `workspaceRegistry.environments.mainDirectory(defaultEnvironmentId)` 读取工作区默认目录，替换已移除的 `Workspace.path`。
+- `engines.dsh` 更新为 `^0.4.0-alpha.1`。
+- 移除插件内全部 MCP 功能：MCP 标签页、列表、表单/JSON 编辑、连接测试、重新连接、批量删除、从其他应用导入，以及对应的 Host 路由、Agent 工具动作、客户端文案和 `smol-toml` 依赖。MCP 管理统一使用 DSH 自带的连接器插件。
+- 面板标题、插件元数据与 8 种语言文案改为 Skills 管理。
+- 回归测试改为校验无 MCP 路由、工具动作和客户端文案，并使用 DSH 0.4 工作区环境 mock。
+
 ## 1.6.4
 
 兼容 DSH 0.3.0-alpha.1。

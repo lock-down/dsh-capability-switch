@@ -1,7 +1,7 @@
 {
   "name": "dsh-capability-switch",
-  "version": "1.6.4",
-  "description": "A DSH sidebar plugin for skill-loading takeover, Skill synchronization, and MCP management.",
+  "version": "1.7.0",
+  "description": "A DSH sidebar plugin for skill-loading takeover and Skill synchronization.",
   "license": "MIT",
   "author": "lock-down",
   "homepage": "https://github.com/lock-down/dsh-capability-switch#readme",
@@ -16,7 +16,6 @@
     "dsh",
     "deepseek-harness",
     "skills",
-    "mcp",
     "plugin"
   ],
   "type": "module",
@@ -42,11 +41,10 @@
   },
   "dependencies": {
     "fflate": "^0.8.3",
-    "smol-toml": "^1.9.1",
     "yaml": "^2.9.1"
   },
   "engines": {
-    "dsh": "^0.2.3-alpha.2 || ^0.3.0-alpha.1"
+    "dsh": "^0.4.0-alpha.1"
   },
   "dsh": {
     "bundle": {

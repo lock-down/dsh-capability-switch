@@ -1,12 +1,10 @@
 <p align="right"><a href="README.md">中文</a> | English</p>
 
-# DSH Skills and MCP Manager
+# DSH Skill Manager
 
-A DSH sidebar plugin for managing local Skills and MCP servers. The interface uses DSH theme tokens, does not embed an iframe, and keeps the fixed entry `Skills & MCP`.
+A DSH sidebar plugin for managing local Skills. The interface uses DSH theme tokens, does not embed an iframe, and keeps the fixed entry `Skill management`.
 
 The plugin takes over DSH skill discovery at the Host layer, so `~/.agents/skills` is not loaded into the model catalog by default. Only skills you explicitly synchronize enter DSH, keeping the skill list small and predictable.
-
-![Skills manager](docs/screenshots/overview.png)
 
 ## Takeover of DSH skill loading
 
@@ -86,7 +84,7 @@ $WORKSPACE/.agents/skills
 
 DSH's filesystem skill provider loads project skills. The plugin displays and manages them without copying files.
 
-Names such as `default` and `desktop` are DSH profiles. They determine where plugin and MCP configuration lives, not the project skill directories. The Skills footer shows the user skill directory; the MCP tab does not show directory details.
+Names such as `default` and `desktop` are DSH profiles. They determine where plugin configuration lives, not the project skill directories. The footer shows the user skill directory.
 
 Project skills support creation, editing, toggling, and deletion. When creating one, bind an existing workspace or create and register a new workspace. New workspaces default to `~/Documents`, and the parent directory can be changed in the dialog.
 
@@ -95,30 +93,6 @@ Before an Agent tool creates and registers a workspace, it checks the target aga
 `.agents` project skills in every registered workspace are scanned and displayed with editing, toggling, and deletion. For cross-workspace actions, the info icon, edit dialog, and delete confirmation explain the affected workspace, what future sessions will read, and that running sessions may need to reload.
 
 Project `.dsh/skills` is managed by DSH and shown read-only. The global `~/.agents/skills` directory is read-only; editing a symlinked synced skill writes back to its Agent source. Copy mode changes only the local DSH copy and uses fingerprints to detect source changes and local edits.
-
-### MCP
-
-- Add, edit, enable, disable, delete, test, and reconnect MCP servers. Select multiple MCPs for batch deletion; standalone instances back up the profile patch first, and partial failures are reported per item.
-- Manage MCP Manager entries and show standalone `@deepseek-ai/dsh-mcp-client` instances mounted directly in the profile.
-- Standalone instances support editing connection parameters, toggling, and deletion. Before deletion the profile patch is backed up, then the matching configuration row is removed.
-- Transports include `stdio` and `SSE / Streamable HTTP`. SSE configuration is carried by DSH's Streamable HTTP transport.
-- Edit with a form or JSON. JSON accepts an `mcpServers` wrapper or a single server configuration; creating from JSON can save multiple servers at once, while editing accepts one.
-- Multi-server JSON creation validates every entry and completes approval before a single write, so a failure leaves no partial configuration.
-- `type: "sse"` or `transport: "sse"` in JSON maps to DSH's `streamable-http`.
-- Import user-level MCP configuration from Claude Code, Codex, Gemini CLI, OpenCode, and Cursor.
-- Preview entries and their sources before import. Entries are unchecked by default and imported disabled by default.
-- If the source changes after preview, the import is rejected so commands are not run without confirmation.
-- Same-named existing entries are skipped. Same-named entries with different configuration are shown separately by source.
-- The Agent tool asks for Host approval before saving and starting, enabling, restarting, testing, or importing and enabling a stdio MCP.
-- If approval is rejected, cancelled, unavailable, or the current session has no approval prompt, the operation fails without writing configuration or starting a process.
-- Enable, restart, and connection test re-check the stdio configuration after approval and refuse if the command changed. Save and import write the configuration that was approved.
-- Approval is requested only when an operation would really start a local stdio command. HTTP MCPs, disable, delete, and imports that stay disabled do not ask.
-- Testing or restarting a plugin-registered MCP also asks for approval, because its transport cannot be read and it may start a local command.
-- Panel actions are initiated by you directly and do not ask again.
-
-DSH's default `danger-full-access` permission preset sets approval to `never`; Agent operations above are then rejected. Switch to a preset that allows approval, or use the panel directly.
-
-![MCP manager](docs/screenshots/mcp.png)
 
 ## Languages
 
@@ -133,13 +107,13 @@ The plugin UI follows **DSH Settings → General → Language** and supports the
 - Русский (ru)
 - Português (pt)
 
-The plugin interface changes automatically when DSH's language changes. Skill and MCP list content is **not translated**; names, descriptions, file contents, commands, and URLs are shown in their original language.
+The plugin interface changes automatically when DSH's language changes. Skill list content is **not translated**; names, descriptions, and SKILL.md contents are shown in their original language.
 
 Plugin metadata is localized for all eight languages. READMEs are available in all eight languages; release notes are available in Chinese and English, and the full reference documentation remains available in Chinese and English.
 
 ## Installation
 
-The current version is verified on DSH `0.3.0-alpha.1` and remains compatible with `0.2.3-alpha.2`. Other DSH versions may change service interfaces.
+The current version targets and is verified on DSH `0.4.0-alpha.1`. Other DSH versions may change service interfaces.
 
 Install from npm with automatic updates:
 
@@ -155,14 +129,14 @@ cd dsh-capability-switch
 npm install --ignore-scripts
 ```
 
-In DSH, open **Plugins**, choose **Add plugin**, and select this directory. After installation, `Skills & MCP` appears in the left sidebar.
+In DSH, open **Plugins**, choose **Add plugin**, and select this directory. After installation, `Skill management` appears in the left sidebar.
 
-You can also download `dsh-capability-switch-1.6.4.tgz` from a GitHub Release and install it as a directory.
+You can also download `dsh-capability-switch-1.7.0.tgz` from a GitHub Release and install it as a directory.
 
 Install a pinned GitHub version (Git installs do not auto-update):
 
 ```bash
-dsh plugin --profile desktop add "git+https://github.com/lock-down/dsh-capability-switch.git#v1.6.4"
+dsh plugin --profile desktop add "git+https://github.com/lock-down/dsh-capability-switch.git#v1.7.0"
 ```
 
 ## Auto update
@@ -175,21 +149,21 @@ npm installations check for and update to compatible stable releases:
 - Only `bundle: true`, non-deprecated, non-prerelease, DSH-compatible versions are selected.
 - Updates use DSH's `pluginManager.updateBundle`.
 - With HMR the new version loads automatically; otherwise DSH asks for a restart.
-- Auto update never changes Skills, MCP, workspaces, or sync state.
+- Auto update never changes Skills, workspaces, or sync state.
 
-The header shows the current version, the auto-update switch, **Release notes**, and **Check for updates**. When an update is available, the status bar shows the latest and current versions and an **Update to this version** button. With no update available, a manual check reports **You are on the latest version** and the current version. Checking updates changes only the update state and never reloads or disables the Skills or MCP list. Turning auto update off still allows manual checks and installs. The preference is stored in `~/.dsh/capability-switch/update-preferences.json`.
+The header shows the current version, the auto-update switch, **Release notes**, and **Check for updates**. When an update is available, the status bar shows the latest and current versions and an **Update to this version** button. With no update available, a manual check reports **You are on the latest version** and the current version. Checking updates changes only the update state and never reloads or disables the Skills list. Turning auto update off still allows manual checks and installs. The preference is stored in `~/.dsh/capability-switch/update-preferences.json`.
 
 **Release notes** reads this repository's GitHub Releases and shows the latest release name, version, publication date, notes, and collapsible earlier releases. The current version prefers the packaged Chinese or English note under `docs/releases`; older releases fall back to the GitHub body. Results are cached for 10 minutes and can be refreshed manually; failures show an error and a retry action.
 
 `1.5.0` is the first version with auto update. Versions `1.4.9` and older need one manual install of `1.5.0` before later versions can update automatically.
 
-Update checks read version lists from the npm registry; release notes read the GitHub Releases API. Neither uploads local Skills, MCP configuration, or credentials.
+Update checks read version lists from the npm registry; release notes read the GitHub Releases API. Neither uploads local Skills configuration or credentials.
 
 ## Usage
 
 ### Synchronize Skills
 
-1. Open the Skills tab of `Skills & MCP`.
+1. Open the `Skill management` panel.
 2. Select **Sync from Agent directory**.
 3. Choose a sync mode:
    - **Symlink mode**: Windows requires Developer Mode.
@@ -214,7 +188,7 @@ If DSH already has a real directory or different content at the target, the plug
 
 ### Batch delete Skills
 
-1. In the Skills tab, select skills to delete. Use **Select all** first, optionally after filtering by search.
+1. In the skill list, select skills to delete. Use **Select all** first, optionally after filtering by search.
 2. Choose **Delete selected** and confirm the list and count.
 3. Deletion runs per item and reports successes and failure reasons.
 
@@ -234,21 +208,6 @@ Limits: the archive may be at most 8 MiB; extracted content at most 20 MiB and 2
 2. Read the latest release notes and publication date.
 3. Expand **Earlier releases** for older notes, or open GitHub for the full page.
 
-### Batch delete MCPs
-
-1. In the MCP tab, select the MCPs to delete. Use **Select all**, optionally after filtering by search.
-2. Select **Delete selected** and confirm the list and count.
-3. Deletion runs per item; running connections close, standalone instances back up the profile patch first, and partial failures show their reasons.
-
-### Import MCP
-
-1. Switch to the MCP tab and select **Import from apps**.
-2. Choose the entries to read.
-3. Optionally enable **Enable immediately after import**. Imports stay disabled by default, so a stdio MCP does not start a local command.
-4. Select **Import selected**.
-
-Imports only read user-level configuration from other apps and never rewrite the source files.
-
 ## Data and permissions
 
 The plugin accesses local files and fixed public network endpoints only:
@@ -260,11 +219,8 @@ The plugin accesses local files and fixed public network endpoints only:
 - `~/.dsh/capability-switch/skill-sync-backups`
 - `~/.dsh/capability-switch/skill-sync-state.json`
 - `~/.dsh/capability-switch/update-preferences.json`
-- The active DSH profile's `cordis.patch.yml`
 
-Before deleting a standalone MCP, the profile patch is backed up to `~/.dsh/capability-switch/backups`.
-
-Network access is limited to the npm registry (auto update) and this repository's Releases on `api.github.com` (release notes). The plugin does not upload Skills, MCP configuration, or credentials; MCP connections are handled by DSH's MCP Manager and the corresponding MCP service.
+Network access is limited to the npm registry (auto update) and this repository's Releases on `api.github.com` (release notes). The plugin does not upload Skills configuration or credentials.
 
 ## Development
 
@@ -301,23 +257,15 @@ Regression coverage includes:
 - Scanning project skills in every registered workspace and cross-workspace editing
 - Registered-workspace authorization and rejection of unregistered paths
 - Workspace creation policy checks, out-of-range approval, read-only/no-policy/no-approval/no-Agent fail-closed behavior, symlink escapes, and direct panel creation
-- MCP import preview, conflict handling, and disabled-by-default behavior
-- Standalone MCP editing, read-only permissions, toggling, patch deletion, and backups
-- Host approval for MCP start operations, rejection before writes, changed configuration during approval, missing approval context, and no prompts for HTTP or disabled operations
-- Approval for connection tests and restarts of plugin-registered MCPs
-- MCP batch delete success, failure, and partial completion
-- Whole-batch validation and a single write for batch MCP save
-- Reserved names rejected for MCP and backend errors shown by panel connection tests
 - Install source, candidate version, and return-value checks before applying updates
-- SSE mapping, form editing, and JSON editing
 - Sync mode detection (symlink/copy) and copy baseline matching
 - Batch skill deletion success, failure, and partial completion
 - ZIP package parsing, companion file import, directory traversal rejection, and multiple `SKILL.md` rejection
 - Release notes caching, link validation, and request failure
 - Host routes, ZIP and batch-delete routes, agent tool and lossless JSON output
-- Required panel route auth declarations, cold-session observation lease release, and DSH 0.2.3 compatibility checks
+- Required panel route auth declarations, cold-session observation lease release, and DSH 0.4 workspace environment API compatibility
 - npm registry update checks, stable version filtering, no-update state, and rejection of auto update for local installs
-- Update operations isolated from Skills/MCP list state and busy states
+- Update operations isolated from Skills list state and busy states
 - UI locale dictionaries for all eight DSH languages with matching keys and placeholders
 
 Main files:
@@ -327,9 +275,7 @@ Main files:
 - `lib/skills.js`: Skills management, sync, batch deletion, and ZIP import
 - `lib/zip.js`: secure ZIP skill package parsing
 - `lib/releases.js`: GitHub Release notes reading and caching
-- `lib/mcp.js`: MCP management and standalone instance operations
 - `lib/update.js`: npm auto-update checks, downloads, and DSH plugin manager updates
-- `lib/imports.js`: MCP configuration readers for other apps
 - `locale/*.json`: eight-language plugin metadata
 - `docs/releases`: localized copies of the current release notes
 
